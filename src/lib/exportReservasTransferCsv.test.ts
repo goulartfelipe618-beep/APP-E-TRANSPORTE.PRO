@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReservasTransferCsv, nomeArquivoReservasTransferCsv, observacaoDoFormulario, type ReservaTransferExport } from "@/lib/exportReservasTransferCsv";
+import { buildReservasTransferCsv, nomeArquivoReservasTransferCsv, observacaoDoFormulario, textoTodasObservacoes, type ReservaTransferExport } from "@/lib/exportReservasTransferCsv";
 
 function reserva(partial: Partial<ReservaTransferExport> & Pick<ReservaTransferExport, "id" | "numero_reserva">): ReservaTransferExport {
   return {
@@ -151,6 +151,8 @@ describe("buildReservasTransferCsv", () => {
     expect(textos.ida).toBe("");
     expect(textos.volta).toBe("buscar no voo das 18h");
     expect(textos.gerais).toBe("passageiro João");
+    expect(textoTodasObservacoes(pernaVolta)).toContain("buscar no voo das 18h");
+    expect(textoTodasObservacoes(pernaVolta)).toContain("passageiro João");
 
     const idaVolta = reserva({
       id: "par-1",
@@ -181,9 +183,9 @@ describe("buildReservasTransferCsv", () => {
   });
 
   it("inclui no nome do arquivo as datas filtradas", () => {
-    expect(nomeArquivoReservasTransferCsv("2001-01-01", "2026-11-30")).toBe("reservas-transfer-2001-01-01_a_2026-11-30.csv");
-    expect(nomeArquivoReservasTransferCsv("2001-01-01", "")).toBe("reservas-transfer-de-2001-01-01.csv");
-    expect(nomeArquivoReservasTransferCsv("", "2026-11-30")).toBe("reservas-transfer-ate-2026-11-30.csv");
+    expect(nomeArquivoReservasTransferCsv("2001-01-01", "2026-11-30")).toBe("reservas-transfer-todas-filtro-2001-01-01_a_2026-11-30.csv");
+    expect(nomeArquivoReservasTransferCsv("2001-01-01", "")).toBe("reservas-transfer-todas-filtro-de-2001-01-01.csv");
+    expect(nomeArquivoReservasTransferCsv("", "2026-11-30")).toBe("reservas-transfer-todas-filtro-ate-2026-11-30.csv");
     expect(nomeArquivoReservasTransferCsv("", "")).toBe("reservas-transfer-todas.csv");
   });
 });

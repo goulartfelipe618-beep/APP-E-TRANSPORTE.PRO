@@ -41,6 +41,27 @@ function transferPrimaryDayKey(r: Reserva): string | null {
   return toAgendaDayKey(r.ida_data);
 }
 
+function datasDaReserva(r: Reserva): string[] {
+  return [
+    toAgendaDayKey(r.ida_data),
+    toAgendaDayKey(r.volta_data),
+    toAgendaDayKey(r.por_hora_data),
+    ...parseTrajetosTransfer(r.trajetos).map((t) => toAgendaDayKey(t.data)),
+  ].filter((dia): dia is string => Boolean(dia));
+}
+
+/** A reserva entra se alguma data dela cai no intervalo. Sem data nenhuma, ela permanece na lista. */
+function reservaEntraNoFiltroDeData(r: Reserva, dataDe: string, dataAte: string): boolean {
+  if (!dataDe && !dataAte) return true;
+  const datas = datasDaReserva(r);
+  if (datas.length === 0) return true;
+  return datas.some((dia) => {
+    if (dataDe && dia < dataDe) return false;
+    if (dataAte && dia > dataAte) return false;
+    return true;
+  });
+}
+
 function transferDisplayDateCell(r: Reserva): string {
   if (r.tipo_viagem === "por_hora") return formatDbCalendarDatePtBr(r.por_hora_data ?? r.ida_data);
   return formatDbCalendarDatePtBr(r.ida_data);
@@ -169,13 +190,7 @@ export default function TransferReservasPage() {
       }
       if (filterFaturado === "sim" && !(r as { faturado?: boolean }).faturado) return false;
       if (filterFaturado === "nao" && (r as { faturado?: boolean }).faturado) return false;
-      const dayKey = transferPrimaryDayKey(r);
-      if (filterDataDe) {
-        if (!dayKey || dayKey < filterDataDe) return false;
-      }
-      if (filterDataAte) {
-        if (!dayKey || dayKey > filterDataAte) return false;
-      }
+      if (!reservaEntraNoFiltroDeData(r, filterDataDe, filterDataAte)) return false;
       if (q) {
         const blob = `${r.nome_completo ?? ""} ${r.telefone ?? ""} ${r.email ?? ""} ${r.numero_reserva ?? ""} ${labelCategoriaVeiculoTransfer(r.categoria_veiculo)} ${abrevCategoriaVeiculoTransfer(r.categoria_veiculo) ?? ""}`.toLowerCase();
         if (!blob.includes(q)) return false;
@@ -241,26 +256,18 @@ export default function TransferReservasPage() {
   };
 
   const exportarCsv = () => {
-    if (reservasFiltradas.length === 0) {
-      toast.error("Não há reservas no filtro atual para exportar.");
+    if (reservas.length === 0) {
+      toast.error("Não há reservas para exportar.");
       return;
     }
-    const csv = buildReservasTransferCsv(reservasFiltradas, { motoristas: motoristasOpts, extrasPorReserva });
+    const csv = buildReservasTransferCsv(reservas, { motoristas: motoristasOpts, extrasPorReserva });
     const arquivo = nomeArquivoReservasTransferCsv(filterDataDe, filterDataAte);
     downloadReservasTransferCsv(csv, arquivo);
-    const intervalo =
-      filterDataDe && filterDataAte
-        ? `de ${filterDataDe} a ${filterDataAte}`
-        : filterDataDe
-          ? `a partir de ${filterDataDe}`
-          : filterDataAte
-            ? `até ${filterDataAte}`
-            : "sem filtro de data";
-    const foraDoFiltro = reservas.length - reservasFiltradas.length;
+    const foraDaTela = reservas.length - reservasFiltradas.length;
     toast.success(
-      foraDoFiltro > 0
-        ? `${reservasFiltradas.length} reserva(s) exportadas (${intervalo}). ${foraDoFiltro} ficaram de fora deste filtro.`
-        : `${reservasFiltradas.length} reserva(s) exportadas (${intervalo}).`,
+      foraDaTela > 0
+        ? `${reservas.length} reserva(s) exportadas, a conta inteira. ${foraDaTela} não apareciam na tela por causa do filtro.`
+        : `${reservas.length} reserva(s) exportadas, a conta inteira.`,
     );
   };
 
@@ -296,7 +303,7 @@ export default function TransferReservasPage() {
             variant="outline"
             className="min-h-10 flex-1 sm:min-h-9 sm:flex-initial"
             onClick={exportarCsv}
-            disabled={loading || reservasFiltradas.length === 0}
+            disabled={loading || reservas.length === 0}
           >
             <Download className="mr-2 h-4 w-4 shrink-0" /> Exportar CSV
           </Button>

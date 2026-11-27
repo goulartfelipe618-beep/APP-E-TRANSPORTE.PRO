@@ -52,6 +52,7 @@ const CAMPOS: Campo[] = [
     value: (r) => (r.categoria_veiculo ? labelCategoriaVeiculoTransfer(r.categoria_veiculo) : ""),
   },
   { header: "Observações", value: (r) => r.observacoes },
+  { header: "Todas as observações", value: (r) => textoTodasObservacoes(r) },
   { header: "Formulário: Mensagem / Observações (ida)", value: (r) => observacaoDoFormulario(r).ida },
   { header: "Formulário: Mensagem / Observações (volta)", value: (r) => observacaoDoFormulario(r).volta },
   { header: "Formulário: Itinerário / Observações (por hora)", value: (r) => observacaoDoFormulario(r).itinerario },
@@ -111,9 +112,6 @@ export function observacaoDoFormulario(r: ReservaTransferExport): {
   const mensagemVolta = r.volta_mensagem ?? "";
   const itinerario = r.por_hora_itinerario ?? "";
 
-  if (tipo === "multiplos_trajetos") {
-    return { ida: "", volta: "", itinerario: "", gerais };
-  }
   if (perna === "volta" && tipo !== "ida_volta" && tipo !== "por_hora") {
     if (mensagemIda && mensagemVolta) {
       return { ida: mensagemIda, volta: mensagemVolta, itinerario, gerais };
@@ -123,13 +121,35 @@ export function observacaoDoFormulario(r: ReservaTransferExport): {
   return { ida: mensagemIda, volta: mensagemVolta, itinerario, gerais };
 }
 
-/** Nome do arquivo com o intervalo de datas que estava no filtro no momento do download. */
+/** Junta cada caixa de texto preenchida, sem descartar a mensagem que ficou fora de Observações. */
+export function textoTodasObservacoes(r: ReservaTransferExport): string {
+  const form = observacaoDoFormulario(r);
+  const partes: string[] = [];
+  const corpos: string[] = [];
+  const push = (titulo: string, texto: string | null | undefined) => {
+    const corpo = (texto ?? "").replace(/\r\n/g, "\n").trim();
+    if (!corpo || corpos.includes(corpo)) return;
+    corpos.push(corpo);
+    partes.push(`${titulo}\n${corpo}`);
+  };
+  push("Mensagem / Observações (ida)", form.ida);
+  push("Mensagem / Observações (volta)", form.volta);
+  push("Itinerário / Observações", form.itinerario);
+  push("Observações", form.gerais);
+  push("Mensagem (ida)", r.ida_mensagem);
+  push("Mensagem (volta)", r.volta_mensagem);
+  push("Itinerário (por hora)", r.por_hora_itinerario);
+  push("Observações", r.observacoes);
+  return partes.join("\n\n");
+}
+
+/** O arquivo é a conta inteira. As datas do filtro entram no nome para identificar a tela de onde saiu. */
 export function nomeArquivoReservasTransferCsv(dataDe: string, dataAte: string): string {
   const de = dataDe.trim();
   const ate = dataAte.trim();
-  if (de && ate) return `reservas-transfer-${de}_a_${ate}.csv`;
-  if (de) return `reservas-transfer-de-${de}.csv`;
-  if (ate) return `reservas-transfer-ate-${ate}.csv`;
+  if (de && ate) return `reservas-transfer-todas-filtro-${de}_a_${ate}.csv`;
+  if (de) return `reservas-transfer-todas-filtro-de-${de}.csv`;
+  if (ate) return `reservas-transfer-todas-filtro-ate-${ate}.csv`;
   return "reservas-transfer-todas.csv";
 }
 
