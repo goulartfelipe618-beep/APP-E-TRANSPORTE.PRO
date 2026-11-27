@@ -44,6 +44,10 @@ supabase/.temp/
 *.sw?
 .vercel
 
+# Cópia local de dados de produção (PII — não versionar)
+../backups/
+backups/
+
 # Payloads locais para deploy (não versionar)
 .tmp-mcp-*.json
 body.txt

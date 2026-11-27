@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Plus, RefreshCw, Filter, X } from "lucide-react";
+import { Plus, RefreshCw, Filter, X, Download } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { purgeR2Record } from "@/lib/r2Registro";
 import { toast } from "sonner";
@@ -32,6 +32,7 @@ import { formatTransferTipoViagemExibicao } from "@/lib/transferPernaViagem";
 import { motoristaAssignValue, motoristaMatchesAssignment, resolveMotoristaNome } from "@/lib/motoristaReservaAssign";
 import { listExtrasDoOperador } from "@/lib/reservaMotoristasExtra";
 import ReservaListaAcoes from "@/components/reservas/ReservaListaAcoes";
+import { buildReservasTransferCsv, downloadReservasTransferCsv } from "@/lib/exportReservasTransferCsv";
 
 type Reserva = Tables<"reservas_transfer">;
 
@@ -239,6 +240,17 @@ export default function TransferReservasPage() {
     await generateTransferPDF(r.id);
   };
 
+  const exportarCsv = () => {
+    if (reservas.length === 0) {
+      toast.error("Não há reservas para exportar.");
+      return;
+    }
+    const csv = buildReservasTransferCsv(reservas, { motoristas: motoristasOpts, extrasPorReserva });
+    const dia = new Date().toISOString().slice(0, 10);
+    downloadReservasTransferCsv(csv, `reservas-transfer-${dia}.csv`);
+    toast.success(`${reservas.length} reserva(s) exportadas em CSV.`);
+  };
+
   const filtrosAtivos =
     filterDataDe !== "" ||
     filterDataAte !== "" ||
@@ -265,6 +277,15 @@ export default function TransferReservasPage() {
         <div className="flex w-full shrink-0 flex-wrap gap-2 sm:w-auto sm:justify-end">
           <Button variant="outline" size="icon" className="h-10 w-10 shrink-0 sm:h-9 sm:w-9" onClick={fetchAll} aria-label="Atualizar lista">
             <RefreshCw className="h-4 w-4" />
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-10 flex-1 sm:min-h-9 sm:flex-initial"
+            onClick={exportarCsv}
+            disabled={loading || reservas.length === 0}
+          >
+            <Download className="mr-2 h-4 w-4 shrink-0" /> Exportar CSV
           </Button>
           <Button
             className="min-h-10 flex-1 bg-primary px-4 text-primary-foreground sm:min-h-9 sm:flex-initial"
