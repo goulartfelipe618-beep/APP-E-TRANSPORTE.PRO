@@ -52,6 +52,10 @@ const CAMPOS: Campo[] = [
     value: (r) => (r.categoria_veiculo ? labelCategoriaVeiculoTransfer(r.categoria_veiculo) : ""),
   },
   { header: "Observações", value: (r) => r.observacoes },
+  { header: "Formulário: Mensagem / Observações (ida)", value: (r) => observacaoDoFormulario(r).ida },
+  { header: "Formulário: Mensagem / Observações (volta)", value: (r) => observacaoDoFormulario(r).volta },
+  { header: "Formulário: Itinerário / Observações (por hora)", value: (r) => observacaoDoFormulario(r).itinerario },
+  { header: "Formulário: Observações", value: (r) => observacaoDoFormulario(r).gerais },
   { header: "Método de pagamento", value: (r) => r.metodo_pagamento },
   { header: "Faturado", value: (r) => r.faturado },
   { header: "Esconder valores", value: (r) => r.esconder_valores },
@@ -88,6 +92,46 @@ const CAMPOS: Campo[] = [
   { header: "Valor total", value: (r) => r.valor_total },
   { header: "Repasse do motorista", value: (r) => r.repasse_motorista },
 ];
+
+/**
+ * Textos como aparecem nas caixas do formulário.
+ * Ida e volta gravada em duas linhas guarda a mensagem da volta em `ida_mensagem` da perna volta.
+ * As colunas cruas do banco continuam no CSV; estas quatro não descartam texto.
+ */
+export function observacaoDoFormulario(r: ReservaTransferExport): {
+  ida: string;
+  volta: string;
+  itinerario: string;
+  gerais: string;
+} {
+  const tipo = (r.tipo_viagem ?? "").trim();
+  const perna = (r.perna_viagem ?? "").trim().toLowerCase();
+  const gerais = r.observacoes ?? "";
+  const mensagemIda = r.ida_mensagem ?? "";
+  const mensagemVolta = r.volta_mensagem ?? "";
+  const itinerario = r.por_hora_itinerario ?? "";
+
+  if (tipo === "multiplos_trajetos") {
+    return { ida: "", volta: "", itinerario: "", gerais };
+  }
+  if (perna === "volta" && tipo !== "ida_volta" && tipo !== "por_hora") {
+    if (mensagemIda && mensagemVolta) {
+      return { ida: mensagemIda, volta: mensagemVolta, itinerario, gerais };
+    }
+    return { ida: "", volta: mensagemVolta || mensagemIda, itinerario, gerais };
+  }
+  return { ida: mensagemIda, volta: mensagemVolta, itinerario, gerais };
+}
+
+/** Nome do arquivo com o intervalo de datas que estava no filtro no momento do download. */
+export function nomeArquivoReservasTransferCsv(dataDe: string, dataAte: string): string {
+  const de = dataDe.trim();
+  const ate = dataAte.trim();
+  if (de && ate) return `reservas-transfer-${de}_a_${ate}.csv`;
+  if (de) return `reservas-transfer-de-${de}.csv`;
+  if (ate) return `reservas-transfer-ate-${ate}.csv`;
+  return "reservas-transfer-todas.csv";
+}
 
 function nomeMotorista(id: string | null | undefined, motoristas: MotoristaExport[]): string {
   const nome = resolveMotoristaNome(id, motoristas);

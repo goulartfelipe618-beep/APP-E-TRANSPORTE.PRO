@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildReservasTransferCsv, type ReservaTransferExport } from "@/lib/exportReservasTransferCsv";
+import { buildReservasTransferCsv, nomeArquivoReservasTransferCsv, observacaoDoFormulario, type ReservaTransferExport } from "@/lib/exportReservasTransferCsv";
 
 function reserva(partial: Partial<ReservaTransferExport> & Pick<ReservaTransferExport, "id" | "numero_reserva">): ReservaTransferExport {
   return {
@@ -131,9 +131,59 @@ describe("buildReservasTransferCsv", () => {
     expect(cells[header.indexOf("Nº da reserva par")]).toBe("11");
     expect(cells[header.indexOf("Faturado")]).toBe("Sim");
     expect(cells[header.indexOf("Observações")]).toBe("voo 123; terminal 2");
+    expect(cells[header.indexOf("Formulário: Observações")]).toBe("voo 123; terminal 2");
     expect(cells[header.indexOf("Valor total")]).toBe("180.5");
     expect(linhas).toHaveLength(3);
     expect(cells).toHaveLength(header.length);
     expect(linhas[2]).toHaveLength(header.length);
+  });
+
+  it("coloca a mensagem da perna volta na coluna de volta do formulário", () => {
+    const pernaVolta = reserva({
+      id: "volta-2",
+      numero_reserva: 20,
+      tipo_viagem: "somente_ida",
+      perna_viagem: "volta",
+      ida_mensagem: "buscar no voo das 18h",
+      observacoes: "passageiro João",
+    });
+    const textos = observacaoDoFormulario(pernaVolta);
+    expect(textos.ida).toBe("");
+    expect(textos.volta).toBe("buscar no voo das 18h");
+    expect(textos.gerais).toBe("passageiro João");
+
+    const idaVolta = reserva({
+      id: "par-1",
+      numero_reserva: 21,
+      tipo_viagem: "ida_volta",
+      ida_mensagem: "ida",
+      volta_mensagem: "volta",
+      observacoes: "geral",
+    });
+    expect(observacaoDoFormulario(idaVolta)).toEqual({
+      ida: "ida",
+      volta: "volta",
+      itinerario: "",
+      gerais: "geral",
+    });
+
+    const porHora = reserva({
+      id: "hora-1",
+      numero_reserva: 22,
+      tipo_viagem: "por_hora",
+      por_hora_itinerario: "hotel, centro, aeroporto",
+      observacoes: "nota",
+      ida_mensagem: "texto antigo",
+    });
+    expect(observacaoDoFormulario(porHora).itinerario).toBe("hotel, centro, aeroporto");
+    expect(observacaoDoFormulario(porHora).ida).toBe("texto antigo");
+    expect(observacaoDoFormulario(porHora).gerais).toBe("nota");
+  });
+
+  it("inclui no nome do arquivo as datas filtradas", () => {
+    expect(nomeArquivoReservasTransferCsv("2001-01-01", "2026-11-30")).toBe("reservas-transfer-2001-01-01_a_2026-11-30.csv");
+    expect(nomeArquivoReservasTransferCsv("2001-01-01", "")).toBe("reservas-transfer-de-2001-01-01.csv");
+    expect(nomeArquivoReservasTransferCsv("", "2026-11-30")).toBe("reservas-transfer-ate-2026-11-30.csv");
+    expect(nomeArquivoReservasTransferCsv("", "")).toBe("reservas-transfer-todas.csv");
   });
 });

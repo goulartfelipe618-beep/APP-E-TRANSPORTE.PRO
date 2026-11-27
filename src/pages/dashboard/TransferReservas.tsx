@@ -32,7 +32,7 @@ import { formatTransferTipoViagemExibicao } from "@/lib/transferPernaViagem";
 import { motoristaAssignValue, motoristaMatchesAssignment, resolveMotoristaNome } from "@/lib/motoristaReservaAssign";
 import { listExtrasDoOperador } from "@/lib/reservaMotoristasExtra";
 import ReservaListaAcoes from "@/components/reservas/ReservaListaAcoes";
-import { buildReservasTransferCsv, downloadReservasTransferCsv } from "@/lib/exportReservasTransferCsv";
+import { buildReservasTransferCsv, downloadReservasTransferCsv, nomeArquivoReservasTransferCsv } from "@/lib/exportReservasTransferCsv";
 
 type Reserva = Tables<"reservas_transfer">;
 
@@ -241,14 +241,27 @@ export default function TransferReservasPage() {
   };
 
   const exportarCsv = () => {
-    if (reservas.length === 0) {
-      toast.error("Não há reservas para exportar.");
+    if (reservasFiltradas.length === 0) {
+      toast.error("Não há reservas no filtro atual para exportar.");
       return;
     }
-    const csv = buildReservasTransferCsv(reservas, { motoristas: motoristasOpts, extrasPorReserva });
-    const dia = new Date().toISOString().slice(0, 10);
-    downloadReservasTransferCsv(csv, `reservas-transfer-${dia}.csv`);
-    toast.success(`${reservas.length} reserva(s) exportadas em CSV.`);
+    const csv = buildReservasTransferCsv(reservasFiltradas, { motoristas: motoristasOpts, extrasPorReserva });
+    const arquivo = nomeArquivoReservasTransferCsv(filterDataDe, filterDataAte);
+    downloadReservasTransferCsv(csv, arquivo);
+    const intervalo =
+      filterDataDe && filterDataAte
+        ? `de ${filterDataDe} a ${filterDataAte}`
+        : filterDataDe
+          ? `a partir de ${filterDataDe}`
+          : filterDataAte
+            ? `até ${filterDataAte}`
+            : "sem filtro de data";
+    const foraDoFiltro = reservas.length - reservasFiltradas.length;
+    toast.success(
+      foraDoFiltro > 0
+        ? `${reservasFiltradas.length} reserva(s) exportadas (${intervalo}). ${foraDoFiltro} ficaram de fora deste filtro.`
+        : `${reservasFiltradas.length} reserva(s) exportadas (${intervalo}).`,
+    );
   };
 
   const filtrosAtivos =
@@ -283,7 +296,7 @@ export default function TransferReservasPage() {
             variant="outline"
             className="min-h-10 flex-1 sm:min-h-9 sm:flex-initial"
             onClick={exportarCsv}
-            disabled={loading || reservas.length === 0}
+            disabled={loading || reservasFiltradas.length === 0}
           >
             <Download className="mr-2 h-4 w-4 shrink-0" /> Exportar CSV
           </Button>
